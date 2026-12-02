@@ -1,0 +1,9 @@
+---
+title: Offsets in the summary log
+category: fixed
+author: Miguel Ángel Fernández Sánchez <miguelangel.fsanchez@urjc.es>
+issue: null
+notes: >
+  The summary written to the log at the end of a fetch showed
+  the minimum offset as the maximum one, and the lines of the
+  minimum, maximum and last offsets were printed on the same line.

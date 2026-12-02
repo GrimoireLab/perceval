@@ -1010,8 +1010,8 @@ class BackendCommand:
             "\tMin. item date: \t{min_updated_on}\n"
             "\tMax. item date: \t{max_updated_on}\n"
             "\n"
-            "\tMin. offset: \t{min_offset}"
-            "\tMax. offset: \t{max_offset}"
+            "\tMin. offset: \t{min_offset}\n"
+            "\tMax. offset: \t{max_offset}\n"
             "\tLast offset: \t{last_offset}\n"
             "\n"
         )
@@ -1026,7 +1026,7 @@ class BackendCommand:
             'min_updated_on': summary.min_updated_on or '-',
             'max_updated_on': summary.max_updated_on or '-',
             'min_offset': summary.min_offset or '-',
-            'max_offset': summary.min_offset or '-',
+            'max_offset': summary.max_offset or '-',
             'last_offset': summary.last_offset or '-',
 
         }
