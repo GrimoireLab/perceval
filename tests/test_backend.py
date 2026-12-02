@@ -1938,6 +1938,28 @@ class TestBackendCommand(unittest.TestCase):
         self.assertIn("\tMax. offset: \t5\n", cm.output[-1])
         self.assertIn("\tLast offset: \t3\n", cm.output[-1])
 
+    def test_summary_logging_zero_offset(self):
+        """Test if an offset equal to zero is written to the log"""
+
+        args = ['-u', 'jsmith', '-p', '1234', '-t', 'abcd',
+                '--archive-path', self.test_path, '--category', MockedBackend.DEFAULT_CATEGORY,
+                '--subtype', 'mocksubtype',
+                '--from-date', '2015-01-01', '--tag', 'test',
+                '--output', self.fout_path, 'http://example.com/']
+        cmd = MockedBackendCommand(*args)
+
+        summary = Summary()
+        summary.min_offset = 0
+        summary.max_offset = 0
+        summary.last_offset = 0
+
+        with self.assertLogs('perceval.backend', level='INFO') as cm:
+            cmd._log_summary(summary)
+
+        self.assertIn("\tMin. offset: \t0\n", cm.output[-1])
+        self.assertIn("\tMax. offset: \t0\n", cm.output[-1])
+        self.assertIn("\tLast offset: \t0\n", cm.output[-1])
+
     def test_blacklist_ids(self):
         """Test whether items are blacklisted when their IDs are passed via the command line"""
 

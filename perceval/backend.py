@@ -1025,9 +1025,9 @@ class BackendCommand:
             'last_updated_on': summary.last_updated_on or '-',
             'min_updated_on': summary.min_updated_on or '-',
             'max_updated_on': summary.max_updated_on or '-',
-            'min_offset': summary.min_offset or '-',
-            'max_offset': summary.max_offset or '-',
-            'last_offset': summary.last_offset or '-',
+            'min_offset': '-' if summary.min_offset is None else summary.min_offset,
+            'max_offset': '-' if summary.max_offset is None else summary.max_offset,
+            'last_offset': '-' if summary.last_offset is None else summary.last_offset,
 
         }
         message = template.format(**values)
