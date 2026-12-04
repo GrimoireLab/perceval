@@ -1,0 +1,8 @@
+---
+title: Zero offsets in the summary log
+category: fixed
+author: Miguel Ángel Fernández Sánchez <miguelangel.fsanchez@urjc.es>
+issue: null
+notes: >
+  Offsets equal to zero where shown as `-` in the summary written
+  to the log, as if there were no offset.
