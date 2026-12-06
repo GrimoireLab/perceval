@@ -21,6 +21,9 @@
 #     Jesus M. Gonzalez-Barahona <jgb@gsyc.es>
 #
 
+from __future__ import annotations
+
+import datetime
 import hashlib
 import json
 import logging
@@ -28,6 +31,8 @@ import os
 import pickle
 import sqlite3
 import uuid
+from collections.abc import Iterator
+from typing import Any, cast
 
 from grimoirelab_toolkit.datetime import (datetime_utcnow,
                                           datetime_to_utc,
@@ -81,30 +86,30 @@ class Archive:
                            "backend_params BLOB, " \
                            "created_on TEXT)"
 
-    def __init__(self, archive_path):
+    def __init__(self, archive_path: str) -> None:
         if not os.path.exists(archive_path):
             raise ArchiveError(cause="archive %s does not exist" % (archive_path))
 
         self.archive_path = archive_path
-        self.origin = None
-        self.backend_name = None
-        self.backend_version = None
-        self.category = None
-        self.backend_params = None
-        self.created_on = None
+        self.origin: str | None = None
+        self.backend_name: str | None = None
+        self.backend_version: str | None = None
+        self.category: str | None = None
+        self.backend_params: dict[str, Any] | None = None
+        self.created_on: datetime.datetime | None = None
 
         self._db = sqlite3.connect(self.archive_path)
 
         self._verify_archive()
         self._load_metadata()
 
-    def __del__(self):
+    def __del__(self) -> None:
         conn = getattr(self, '_db', None)
         if conn:
             conn.close()
 
-    def init_metadata(self, origin, backend_name, backend_version,
-                      category, backend_params):
+    def init_metadata(self, origin: str, backend_name: str, backend_version: str,
+                      category: str, backend_params: dict[str, Any]) -> None:
         """Init metadata information.
 
         Metatada is composed by basic information needed to identify
@@ -150,7 +155,7 @@ class Archive:
         logger.debug("Metadata of archive %s initialized to %s",
                      self.archive_path, metadata)
 
-    def store(self, uri, payload, headers, data):
+    def store(self, uri: str, payload: Any, headers: Any, data: Any) -> None:
         """Store a raw item in this archive.
 
         The method will store `data` content in this archive. The unique
@@ -190,7 +195,7 @@ class Archive:
 
         logger.debug("%s data archived in %s", hashcode, self.archive_path)
 
-    def retrieve(self, uri, payload, headers):
+    def retrieve(self, uri: str, payload: Any, headers: Any) -> Any:
         """Retrieve a raw item from the archive.
 
         The method will return the `data` content corresponding to the
@@ -232,7 +237,7 @@ class Archive:
         return found
 
     @classmethod
-    def create(cls, archive_path):
+    def create(cls, archive_path: str) -> Archive:
         """Create a brand new archive.
 
          Call this method to create a new and empty archive. It will initialize
@@ -263,7 +268,7 @@ class Archive:
         return archive
 
     @staticmethod
-    def make_hashcode(uri, payload, headers):
+    def make_hashcode(uri: str, payload: Any, headers: Any) -> str:
         """Generate a SHA1 based on the given arguments.
 
         Hashcodes created by this method will used as unique identifiers
@@ -275,14 +280,14 @@ class Archive:
 
         :returns: a SHA1 hash code
         """
-        def dict_to_json_str(data):
+        def dict_to_json_str(data: Any) -> str:
             return json.dumps(data, sort_keys=True)
 
         content = ':'.join([uri, dict_to_json_str(payload), dict_to_json_str(headers)])
         hashcode = hashlib.sha1(content.encode('utf-8'))
         return hashcode.hexdigest()
 
-    def _verify_archive(self):
+    def _verify_archive(self) -> None:
         """Check whether the archive is valid or not.
 
         This method will check if tables were created and if they
@@ -301,7 +306,7 @@ class Archive:
         logger.debug("Integrity of archive %s OK; entries: %s rows, metadata: %s rows",
                      self.archive_path, nentries, nmetadata)
 
-    def _load_metadata(self):
+    def _load_metadata(self) -> None:
         """Load metadata from the archive file"""
 
         logger.debug("Loading metadata infomation of archive %s", self.archive_path)
@@ -327,7 +332,7 @@ class Archive:
 
         logger.debug("Metadata of archive %s loaded", self.archive_path)
 
-    def _count_table_rows(self, table_name):
+    def _count_table_rows(self, table_name: str) -> int:
         """Fetch the number of rows in a table"""
 
         cursor = self._db.cursor()
@@ -359,13 +364,13 @@ class ArchiveManager:
 
     STORAGE_EXT = '.sqlite3'
 
-    def __init__(self, dirpath):
+    def __init__(self, dirpath: str) -> None:
         self.dirpath = dirpath
 
         if not os.path.exists(self.dirpath):
             os.makedirs(self.dirpath)
 
-    def create_archive(self):
+    def create_archive(self) -> Archive:
         """Create a new archive.
 
         The method creates in the filesystem a brand new archive with
@@ -393,7 +398,7 @@ class ArchiveManager:
 
         return archive
 
-    def remove_archive(self, archive_path):
+    def remove_archive(self, archive_path: str) -> None:
         """Remove an archive.
 
         This method deletes from the filesystem the archive stored
@@ -411,7 +416,8 @@ class ArchiveManager:
 
         os.remove(archive_path)
 
-    def search(self, origin, backend_name, category, archived_after):
+    def search(self, origin: str, backend_name: str, category: str,
+               archived_after: datetime.datetime) -> list[str]:
         """Search archives.
 
         Get the archives which store data based on the given parameters.
@@ -430,14 +436,15 @@ class ArchiveManager:
 
         :returns: a list with archive names which match the search criteria
         """
-        archives = self._search_archives(origin, backend_name,
-                                         category, archived_after)
-        archives = [(fp, date) for fp, date in archives]
-        archives = [fp for fp, _ in sorted(archives, key=lambda x: x[1])]
+        found = self._search_archives(origin, backend_name,
+                                      category, archived_after)
+        archives = [fp for fp, _ in sorted(found, key=lambda x: x[1])]
 
         return archives
 
-    def _search_archives(self, origin, backend_name, category, archived_after):
+    def _search_archives(self, origin: str, backend_name: str, category: str,
+                         archived_after: datetime.datetime
+                         ) -> Iterator[tuple[str, datetime.datetime]]:
         """Search archives using filters."""
 
         for archive_path in self._search_files():
@@ -449,14 +456,14 @@ class ArchiveManager:
             match = archive.origin == origin and \
                 archive.backend_name == backend_name and \
                 archive.category == category and \
-                archive.created_on >= archived_after
+                archive.created_on >= archived_after  # type: ignore[operator]
 
             if not match:
                 continue
 
-            yield archive_path, archive.created_on
+            yield archive_path, cast(datetime.datetime, archive.created_on)
 
-    def _search_files(self):
+    def _search_files(self) -> Iterator[str]:
         """Retrieve the file paths stored under the base path."""
 
         for root, _, files in os.walk(self.dirpath):

@@ -20,14 +20,21 @@
 #     Santiago Dueñas <sduenas@bitergia.com>
 #
 
+from __future__ import annotations
+
 import logging
 import time
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 import requests
 import urllib3.util
 
 from .errors import RateLimitError
 from ._version import __version__
+
+if TYPE_CHECKING:
+    from .archive import Archive
 
 logger = logging.getLogger(__name__)
 
@@ -86,9 +93,13 @@ class HttpClient:
     GET = "GET"
     POST = "POST"
 
-    def __init__(self, base_url, max_retries=MAX_RETRIES, sleep_time=DEFAULT_SLEEP_TIME,
-                 extra_headers=None, extra_status_forcelist=None, extra_retry_after_status=None,
-                 archive=None, from_archive=False, ssl_verify=True):
+    def __init__(self, base_url: str, max_retries: int = MAX_RETRIES,
+                 sleep_time: float = DEFAULT_SLEEP_TIME,
+                 extra_headers: Mapping[str, str] | None = None,
+                 extra_status_forcelist: list[int] | None = None,
+                 extra_retry_after_status: list[int] | None = None,
+                 archive: Archive | None = None, from_archive: bool = False,
+                 ssl_verify: bool = True) -> None:
 
         self.base_url = base_url
         self.ssl_verify = ssl_verify
@@ -122,10 +133,11 @@ class HttpClient:
 
         self._create_http_session()
 
-    def __del__(self):
+    def __del__(self) -> None:
         self._close_http_session()
 
-    def fetch(self, url, payload=None, headers=None, method=GET, stream=False, auth=None):
+    def fetch(self, url: str, payload: Any = None, headers: Mapping[str, str] | None = None,
+              method: str = GET, stream: bool = False, auth: Any = None) -> requests.Response:
         """Fetch the data from a given URL.
 
         :param url: link to the resource
@@ -145,7 +157,7 @@ class HttpClient:
         return response
 
     @staticmethod
-    def sanitize_for_archive(url, headers, payload):
+    def sanitize_for_archive(url: str, headers: Any, payload: Any) -> tuple[str, Any, Any]:
         """Sanitize the URL, headers and payload of a HTTP request before storing/retrieving items.
         By default, this method does not modify url, headers and payload. The modifications take
         place within the specific backends that redefine the sanitize_for_archive.
@@ -158,17 +170,18 @@ class HttpClient:
         """
         return url, headers, payload
 
-    def _fetch_from_archive(self, url, payload, headers):
+    def _fetch_from_archive(self, url: str, payload: Any, headers: Any) -> requests.Response:
 
         url, headers, payload = self.sanitize_for_archive(url, headers, payload)
-        response = self.archive.retrieve(url, payload, headers)
+        response = self.archive.retrieve(url, payload, headers)  # type: ignore[union-attr]
 
         if not isinstance(response, requests.Response):
             raise response
 
         return response
 
-    def _fetch_from_remote(self, url, payload, headers, method, stream, auth):
+    def _fetch_from_remote(self, url: str, payload: Any, headers: Any, method: str,
+                           stream: bool, auth: Any) -> requests.Response:
 
         if method == self.GET:
             response = self.session.get(url, params=payload, headers=headers, stream=stream,
@@ -190,7 +203,7 @@ class HttpClient:
             self.archive.store(url, payload, headers, response)
         return response
 
-    def _create_http_session(self):
+    def _create_http_session(self) -> None:
         """Create a http session and initialize the retry object."""
 
         self.session = requests.Session()
@@ -203,7 +216,8 @@ class HttpClient:
                                      read=self.max_retries_on_read,
                                      redirect=self.max_retries_on_redirect,
                                      status=self.max_retries_on_status,
-                                     allowed_methods=self.method_whitelist,
+                                     # False retries on any method
+                                     allowed_methods=self.method_whitelist,  # type: ignore[arg-type]
                                      status_forcelist=self.status_forcelist,
                                      backoff_factor=self.sleep_time,
                                      raise_on_redirect=self.raise_on_redirect,
@@ -213,11 +227,11 @@ class HttpClient:
         self.session.mount('http://', requests.adapters.HTTPAdapter(max_retries=retries))
         self.session.mount('https://', requests.adapters.HTTPAdapter(max_retries=retries))
 
-    def _close_http_session(self):
+    def _close_http_session(self) -> None:
         """Close the http session."""
 
         if self.session:
-            self.session.keep_alive = False
+            self.session.keep_alive = False  # type: ignore[attr-defined]
 
 
 class RateLimitHandler:
@@ -235,9 +249,10 @@ class RateLimitHandler:
     RATE_LIMIT_HEADER = "X-RateLimit-Remaining"
     RATE_LIMIT_RESET_HEADER = "X-RateLimit-Reset"
 
-    def setup_rate_limit_handler(self, sleep_for_rate=False, min_rate_to_sleep=MIN_RATE_LIMIT,
-                                 rate_limit_header=RATE_LIMIT_HEADER,
-                                 rate_limit_reset_header=RATE_LIMIT_RESET_HEADER):
+    def setup_rate_limit_handler(self, sleep_for_rate: bool = False,
+                                 min_rate_to_sleep: int = MIN_RATE_LIMIT,
+                                 rate_limit_header: str = RATE_LIMIT_HEADER,
+                                 rate_limit_reset_header: str = RATE_LIMIT_RESET_HEADER) -> None:
         """Setup the rate limit handler.
 
         :param sleep_for_rate: sleep until rate limit is reset
@@ -245,8 +260,8 @@ class RateLimitHandler:
         :param rate_limit_header: header from where extract the rate limit data
         :param rate_limit_reset_header: header from where extract the rate limit reset data
         """
-        self.rate_limit = None
-        self.rate_limit_reset_ts = None
+        self.rate_limit: int | None = None
+        self.rate_limit_reset_ts: int | None = None
         self.sleep_for_rate = sleep_for_rate
         self.rate_limit_header = rate_limit_header
         self.rate_limit_reset_header = rate_limit_reset_header
@@ -260,7 +275,7 @@ class RateLimitHandler:
         else:
             self.min_rate_to_sleep = min_rate_to_sleep
 
-    def sleep_for_rate_limit(self):
+    def sleep_for_rate_limit(self) -> None:
         """The fetching process sleeps until the rate limit is restored or
            raises a RateLimitError exception if sleep_for_rate flag is disabled.
         """
@@ -278,12 +293,12 @@ class RateLimitHandler:
             else:
                 raise RateLimitError(cause=cause, seconds_to_reset=seconds_to_reset)
 
-    def calculate_time_to_reset(self):
+    def calculate_time_to_reset(self) -> float:
         """Calculate the seconds to reset the token requests."""
 
         raise NotImplementedError
 
-    def update_rate_limit(self, response):
+    def update_rate_limit(self, response: requests.Response) -> None:
         """Update the rate limit and the time to reset
         from the response headers.
 
