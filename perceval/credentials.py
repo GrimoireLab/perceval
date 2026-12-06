@@ -17,6 +17,8 @@
 #
 
 import re
+from collections.abc import Collection, Mapping
+from typing import Any
 
 
 CREDENTIAL_FIELDS = ['user', 'password', 'api_token', 'email',
@@ -26,7 +28,10 @@ CREDENTIAL_FIELDS = ['user', 'password', 'api_token', 'email',
 LIST_SEPARATORS = re.compile(r'[,\n]')
 
 
-def normalize_credentials(credentials, list_fields=()):
+def normalize_credentials(
+    credentials: Mapping[str, Any],
+    list_fields: Collection[str] = ()
+) -> dict[str, str | list[str]]:
     """Convert the values of the credentials to single values or lists.
 
     Fields in `list_fields` (e.g. a pool of API tokens) are
@@ -48,7 +53,7 @@ def normalize_credentials(credentials, list_fields=()):
     :raises ValueError: when a value is empty or invalid, or when
         a field that only accepts a single value has several values
     """
-    normalized = {}
+    normalized: dict[str, str | list[str]] = {}
 
     for name, value in credentials.items():
         values = value if isinstance(value, list) else [value]

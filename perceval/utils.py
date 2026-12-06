@@ -24,12 +24,19 @@
 #     Harshal Mittal <harshalmittal4@gmail.com>
 #
 
+from __future__ import annotations
+
 import datetime
 import email
+import email.header
+import email.iterators
 import logging
 import mailbox
 import re
 import sys
+from collections.abc import Iterator
+from email.message import Message
+from typing import Any
 
 import xml.etree.ElementTree
 
@@ -50,7 +57,7 @@ DEFAULT_LAST_DATETIME = datetime.datetime(2100, 1, 1, 0, 0, 0,
                                           tzinfo=dateutil.tz.tzutc())
 
 
-def check_compressed_file_type(filepath):
+def check_compressed_file_type(filepath: str) -> str | None:
     """Check if filename is a compressed file supported by the tool.
 
     This function uses magic numbers (first four bytes) to determine
@@ -61,7 +68,7 @@ def check_compressed_file_type(filepath):
 
     :returns: 'gz' or 'bz2'; `None` if the type is not supported
     """
-    def compressed_file_type(content):
+    def compressed_file_type(content: bytes) -> str | None:
         magic_dict = {
             b'\x1f\x8b\x08': 'gz',
             b'\x42\x5a\x68': 'bz2',
@@ -79,7 +86,9 @@ def check_compressed_file_type(filepath):
     return compressed_file_type(magic_number)
 
 
-def months_range(from_date, to_date):
+def months_range(from_date: datetime.datetime,
+                 to_date: datetime.datetime
+                 ) -> Iterator[tuple[datetime.datetime, datetime.datetime]]:
     """Generate a months range.
 
     Generator of months starting on `from_date` util `to_date`. Each
@@ -105,7 +114,7 @@ def months_range(from_date, to_date):
         pos = x
 
 
-def message_to_dict(msg):
+def message_to_dict(msg: Message) -> requests.structures.CaseInsensitiveDict[Any]:
     """Convert an email message into a dictionary.
 
     This function transforms an `email.message.Message` object
@@ -125,8 +134,8 @@ def message_to_dict(msg):
     :raises ParseError: when an error occurs transforming the message
         to a dictionary
     """
-    def parse_headers(msg):
-        headers = {}
+    def parse_headers(msg: Message) -> dict[str, str | None]:
+        headers: dict[str, str | None] = {}
 
         for header, value in msg.items():
             hv = []
@@ -146,8 +155,8 @@ def message_to_dict(msg):
 
         return headers
 
-    def parse_payload(msg):
-        body = {}
+    def parse_payload(msg: Message) -> dict[str, str]:
+        body: dict[str, list[str]] = {}
 
         if not msg.is_multipart():
             payload = decode_payload(msg)
@@ -163,9 +172,9 @@ def message_to_dict(msg):
 
         return {k: '\n'.join(v) for k, v in body.items()}
 
-    def decode_payload(msg_or_part):
+    def decode_payload(msg_or_part: Message) -> str:
         charset = msg_or_part.get_content_charset('utf-8')
-        payload = msg_or_part.get_payload(decode=True)
+        payload: Any = msg_or_part.get_payload(decode=True)
 
         try:
             payload = payload.decode(charset, errors='surrogateescape')
@@ -175,7 +184,7 @@ def message_to_dict(msg):
         return payload
 
     # The function starts here
-    message = requests.structures.CaseInsensitiveDict()
+    message: requests.structures.CaseInsensitiveDict[Any] = requests.structures.CaseInsensitiveDict()
 
     if isinstance(msg, mailbox.mboxMessage):
         message['unixfrom'] = msg.get_from()
@@ -192,7 +201,7 @@ def message_to_dict(msg):
     return message
 
 
-def remove_invalid_xml_chars(raw_xml):
+def remove_invalid_xml_chars(raw_xml: str) -> str:
     """Remove control and invalid characters from an xml stream.
 
     Looks for invalid characters and subtitutes them with whitespaces.
@@ -224,7 +233,7 @@ def remove_invalid_xml_chars(raw_xml):
     return purged_xml
 
 
-def xml_to_dict(raw_xml):
+def xml_to_dict(raw_xml: str) -> dict[str, Any]:
     """Convert a XML stream into a dictionary.
 
     This function transforms a xml stream into a dictionary. The
@@ -243,8 +252,8 @@ def xml_to_dict(raw_xml):
     :raises ParseError: raised when an error occurs parsing the given
         XML stream
     """
-    def node_to_dict(node):
-        d = {}
+    def node_to_dict(node: xml.etree.ElementTree.Element) -> dict[str, Any]:
+        d: dict[str, Any] = {}
         d.update(node.items())
 
         text = getattr(node, 'text', None)
@@ -252,7 +261,7 @@ def xml_to_dict(raw_xml):
         if text is not None:
             d['__text__'] = text
 
-        childs = {}
+        childs: dict[str, list[dict[str, Any]]] = {}
         for child in node:
             childs.setdefault(child.tag, []).append(node_to_dict(child))
 

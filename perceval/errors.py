@@ -21,6 +21,8 @@
 #     Valerio Cosentino <valcos@bitergia.com>
 #
 
+from typing import Any
+
 
 class BaseError(Exception):
     """Base class for Perceval exceptions.
@@ -28,13 +30,13 @@ class BaseError(Exception):
     Derived classes can overwrite the error message declaring ``message``
     property.
     """
-    message = 'Perceval base error'
+    message: str = 'Perceval base error'
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         super().__init__()
-        self.msg = self.message % kwargs
+        self.msg: str = self.message % kwargs
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.msg
 
 
@@ -73,12 +75,12 @@ class RateLimitError(BaseError):
 
     message = "%(cause)s; %(seconds_to_reset)s seconds to rate reset"
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        self._seconds_to_reset = kwargs['seconds_to_reset']
+        self._seconds_to_reset: float = kwargs['seconds_to_reset']
 
     @property
-    def seconds_to_reset(self):
+    def seconds_to_reset(self) -> float:
         return self._seconds_to_reset
 
 
